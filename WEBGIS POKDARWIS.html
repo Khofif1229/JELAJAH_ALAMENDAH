@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebGIS Peta Pemanfaatan Aktual - Desa Wisata Alamendah</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Leaflet MiniMap (Inset) CSS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet-minimap/3.6.1/Control.MiniMap.min.css" />
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body, html { height: 100%; width: 100%; overflow: hidden; }
+    #map { height: 100vh; width: 100vw; }
+
+    /* Header Judul Peta (Tengah Atas) */
+    .map-header {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      background: rgba(255, 255, 255, 0.95);
+      padding: 10px 22px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+      border-top: 4px solid #8B1E3F;
+      text-align: center;
+      max-width: 90vw;
+      width: max-content;
+    }
+    .map-header h1 {
+      font-size: 15.5px;
+      color: #1a1a1a;
+      margin-bottom: 3px;
+    }
+    .map-header p {
+      font-size: 11.5px;
+      color: #444;
+      line-height: 1.35;
+    }
+
+    /* Custom SVG Marker Container */
+    .custom-svg-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.55);
+      transition: transform 0.15s ease;
+    }
+    .custom-svg-marker:hover {
+      transform: scale(1.18);
+    }
+
+    /* Arah Angin (North Arrow) */
+    .north-arrow {
+      background: rgba(255, 255, 255, 0.92);
+      padding: 6px 10px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+      text-align: center;
+      line-height: 1;
+      user-select: none;
+    }
+    .north-arrow .u-label {
+      font-size: 13px;
+      font-weight: 800;
+      color: #1a1a1a;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    /* Legenda */
+    .legend {
+      background: rgba(255, 255, 255, 0.95);
+      padding: 11px 14px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.28);
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: #222;
+      max-width: 260px;
+    }
+    .legend h4 {
+      font-size: 12.5px;
+      margin-bottom: 7px;
+      border-bottom: 1px solid #ddd;
+      padding-bottom: 4px;
+      color: #111;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .legend-badge {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid #fff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+      flex-shrink: 0;
+    }
+    .line-sym {
+      width: 20px;
+      height: 0;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .legend-note {
+      margin-top: 7px;
+      padding-top: 6px;
+      border-top: 1px solid #e0e0e0;
+      font-size: 10px;
+      color: #555;
+      line-height: 1.3;
+    }
+
+    /* Styling Scale Bar */
+    .leaflet-control-scale-line {
+      background: rgba(255, 255, 255, 0.92) !important;
+      border: 2px solid #222 !important;
+      border-top: none !important;
+      color: #111 !important;
+      font-weight: 700 !important;
+      font-size: 11px !important;
+      padding: 2px 6px !important;
+    }
+
+    /* Styling MiniMap (Inset) */
+    .leaflet-control-minimap {
+      border: 2px solid #fff !important;
+      border-radius: 6px !important;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.35) !important;
+    }
+
+    /* Popup Styling */
+    .leaflet-popup-content h3 {
+      font-size: 13.5px;
+      color: #8B1E3F;
+      margin-bottom: 4px;
+    }
+    .leaflet-popup-content .tag {
+      display: inline-block;
+      background: #f0f0f0;
+      color: #333;
+      font-size: 10.5px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .leaflet-popup-content p {
+      font-size: 11.5px;
+      color: #333;
+      margin: 3px 0;
+      line-height: 1.4;
+    }
+    .coord-text {
+      font-family: monospace;
+      font-size: 10.5px;
+      background: #f7f7f7;
+      padding: 3px 6px;
+      border-radius: 4px;
+      color: #222;
+      margin-top: 5px !important;
+      border: 1px solid #e2e2e2;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header (Tengah Atas) -->
+  <div class="map-header">
+    <h1>Peta Pemanfaatan Aktual Desa Wisata Alamendah</h1>
+    <p>Analisis Spasial Keadilan Lingkungan &amp; Akses Lintas Batas (APL vs. Kawasan Hutan) &bull; Kec. Rancabali, Kab. Bandung</p>
+  </div>
+
+  <!-- Map Container -->
+  <div id="map"></div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Leaflet MiniMap (Inset) JS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet-minimap/3.6.1/Control.MiniMap.min.js"></script>
+
+  <script>
+    // 1. Inisialisasi Peta (Zoom In/Out aktif, tetap fokus di sekitar Alamendah)
+    const map = L.map('map', {
+      center: [-7.138, 107.415],
+      zoom: 13,
+      minZoom: 12,
+      maxZoom: 18,
+      zoomControl: true
+    });
+
+    // 2. Basemap Tunggal: Citra Satelit (Esri World Imagery)
+    const satelitUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+    L.tileLayer(satelitUrl, {
+      attribution: 'Imagery &copy; Esri &bull; Batas Adm: RBI/Alamendah_AR &bull; Routing: OSRM'
+    }).addTo(map);
+
+    // 3. Poligon Batas Administrasi Desa Alamendah (Alamendah_AR.shp)
+    const alamendahRing = [
+      [107.4388,-7.12156],[107.43775,-7.1226],[107.43828,-7.12389],[107.43802,-7.12496],[107.4384,-7.12528],
+      [107.43731,-7.12625],[107.43774,-7.12741],[107.43697,-7.12995],[107.43672,-7.13006],[107.43576,-7.12902],
+      [107.43525,-7.12928],[107.43509,-7.12999],[107.43336,-7.13053],[107.43268,-7.13317],[107.43131,-7.13333],
+      [107.43027,-7.13501],[107.43024,-7.13598],[107.43086,-7.13683],[107.43084,-7.13743],[107.43037,-7.13763],
+      [107.43013,-7.13829],[107.42931,-7.13853],[107.42908,-7.13927],[107.42834,-7.13885],[107.42712,-7.14069],
+      [107.42562,-7.14196],[107.42682,-7.14703],[107.42548,-7.15417],[107.42358,-7.15983],[107.41937,-7.16202],
+      [107.41591,-7.16276],[107.41374,-7.16406],[107.41206,-7.16452],[107.40984,-7.1648],[107.40792,-7.16444],
+      [107.40357,-7.16513],[107.4001,-7.1661],[107.3983,-7.16549],[107.39971,-7.16134],[107.39788,-7.15559],
+      [107.39778,-7.15362],[107.39808,-7.15194],[107.39614,-7.14648],[107.39602,-7.14287],[107.39518,-7.14139],
+      [107.39571,-7.14105],[107.39524,-7.14068],[107.39477,-7.14087],[107.39374,-7.14039],[107.39228,-7.14031],
+      [107.39178,-7.14055],[107.39153,-7.14016],[107.39167,-7.13916],[107.39296,-7.13749],[107.39462,-7.13711],
+      [107.39601,-7.13736],[107.39634,-7.13653],[107.39651,-7.13583],[107.39612,-7.13359],[107.39347,-7.13141],
+      [107.3931,-7.13012],[107.39474,-7.12716],[107.39688,-7.12661],[107.40444,-7.12668],[107.40617,-7.12633],
+      [107.41079,-7.12682],[107.41279,-7.12576],[107.41361,-7.12579],[107.41544,-7.12442],[107.41635,-7.1249],
+      [107.41687,-7.12427],[107.41875,-7.12394],[107.42001,-7.1229],[107.42132,-7.12287],[107.42138,-7.12115],
+      [107.42209,-7.12068],[107.42314,-7.11879],[107.42251,-7.11773],[107.42338,-7.11717],[107.4234,-7.11663],
+      [107.42375,-7.11666],[107.42352,-7.11583],[107.42388,-7.11573],[107.42376,-7.11474],[107.42431,-7.11465],
+      [107.42436,-7.11271],[107.42483,-7.11254],[107.42477,-7.11192],[107.42511,-7.11144],[107.42598,-7.11094],
+      [107.42618,-7.11005],[107.42869,-7.11117],[107.43012,-7.1133],[107.43073,-7.11241],[107.43156,-7.11344],
+      [107.43232,-7.11274],[107.43502,-7.11581],[107.43486,-7.11529],[107.4353,-7.11482],[107.43598,-7.1148],
+      [107.43596,-7.11456],[107.43647,-7.11504],[107.43656,-7.11568],[107.43583,-7.11687],[107.43663,-7.11738],
+      [107.43806,-7.11645],[107.43799,-7.1171],[107.43837,-7.11757],[107.43791,-7.11888],[107.43848,-7.11977],
+      [107.43838,-7.12031],[107.43898,-7.12058],[107.4388,-7.12156]
+    ];
+
+    // Masking di luar Desa Alamendah
+    L.geoJSON({
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-180,-90],[-180,90],[180,90],[180,-90],[-180,-90]], alamendahRing]
+      }
+    }, {
+      style: { fillColor: '#0b1120', fillOpacity: 0.62, stroke: false },
+      interactive: false
+    }).addTo(map);
+
+    const layerBatasDesa = L.geoJSON({
+      "type": "Feature",
+      "geometry": { "type": "Polygon", "coordinates": [alamendahRing] }
+    }, {
+      style: {
+        color: '#FFD700',
+        weight: 2.8,
+        dashArray: '10, 5, 2, 5',
+        fillColor: '#FFD700',
+        fillOpacity: 0.04
+      }
+    }).bindPopup(`
+      <h3>Batas Administrasi Desa Alamendah</h3>
+      <span class="tag">Kec. Rancabali, Kab. Bandung</span>
+      <p><b>Pembagian Ruang:</b> Timur Laut merupakan Area Penggunaan Lain (APL/lahan warga), sedangkan Barat Daya–Selatan didominasi Kawasan Hutan Negara.</p>
+    `).addTo(map);
+
+    const desaBounds = layerBatasDesa.getBounds();
+    map.fitBounds(desaBounds, { padding: [55, 55] });
+    map.setMaxBounds(desaBounds.pad(0.35));
+
+    // 4. Koleksi Custom SVG Icons
+    const svgIcons = {
+      kantor: {
+        color: '#8B1E3F',
+        size: 32,
+        svg: `<svg viewBox="0 0 24 24" width="17" height="17" fill="#fff"><path d="M12 2L2 7v2h20V7L12 2zm-7 9v7H3v2h18v-2h-2v-7h-2v7h-3v-7h-4v7H7v-7H5z"/></svg>`
+      },
+      bike: {
+        color: '#2980B9',
+        size: 26,
+        svg: `<svg viewBox="0 0 24 24" width="14" height="14" fill="#fff"><path d="M15.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM5 12c-2.8 0-5 2.2-5 5s2.2 5 5 5 5-2.2 5-5-2.2-5-5-5zm0 8.5c-1.9 0-3.5-1.6-3.5-3.5s1.6-3.5 3.5-3.5 3.5 1.6 3.5 3.5-1.6 3.5-3.5 3.5zm5.8-10l2.4-2.4.8.8c1.3 1.3 3 2.1 5.1 2.1V9c-1.5 0-2.7-.6-3.6-1.5l-1.9-1.9c-.5-.4-1-.6-1.6-.6s-1.1.2-1.4.6L7.8 8.4c-.4.4-.6.9-.6 1.4 0 .6.2 1.1.6 1.4L11 14v5h2v-6.2l-2.2-2.3zM19 12c-2.8 0-5 2.2-5 5s2.2 5 5 5 5-2.2 5-5-2.2-5-5-5zm0 8.5c-1.9 0-3.5-1.6-3.5-3.5s1.6-3.5 3.5-3.5 3.5 1.6 3.5 3.5-1.6 3.5-3.5 3.5z"/></svg>`
+      },
+      homestay: {
+        color: '#E67E22',
+        size: 26,
+        svg: `<svg viewBox="0 0 24 24" width="14" height="14" fill="#fff"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>`
+      },
+      agro: {
+        color: '#27AE60',
+        size: 26,
+        svg: `<svg viewBox="0 0 24 24" width="14" height="14" fill="#fff"><path d="M17 8C8 10 5.9 16.17 3.82 21.34l1.89.66.95-2.3c.48.17.98.3 1.34.3C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8z"/></svg>`
+      },
+      kopi: {
+        color: '#7B3F00',
+        size: 28,
+        svg: `<svg viewBox="0 0 24 24" width="15" height="15" fill="#fff"><path d="M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.11 0 2-.89 2-2V5c0-1.11-.89-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z"/></svg>`
+      },
+      hutan: {
+        color: '#1E8449',
+        size: 27,
+        svg: `<svg viewBox="0 0 24 24" width="15" height="15" fill="#fff"><path d="M12 2L5 12h3l-3 7h6v3h2v-3h6l-3-7h3L12 2z"/></svg>`
+      },
+      resort: {
+        color: '#6C3483',
+        size: 26,
+        svg: `<svg viewBox="0 0 24 24" width="14" height="14" fill="#fff"><path d="M7 13c1.66 0 3-1.34 3-3S8.66 7 7 7s-3 1.34-3 3 1.34 3 3 3zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9c0-2.21-1.79-4-4-4z"/></svg>`
+      }
+    };
+
+    function makeSvgIcon(type) {
+      const cfg = svgIcons[type];
+      return L.divIcon({
+        className: '',
+        html: `<div class="custom-svg-marker" style="width:${cfg.size}px;height:${cfg.size}px;background:${cfg.color};">${cfg.svg}</div>`,
+        iconSize: [cfg.size, cfg.size],
+        iconAnchor: [cfg.size / 2, cfg.size / 2],
+        popupAnchor: [0, -cfg.size / 2]
+      });
+    }
+
+    function addCustomMarker(coords, iconType, popupHTML, targetLayer) {
+      return L.marker(coords, { icon: makeSvgIcon(iconType) })
+        .bindPopup(popupHTML)
+        .addTo(targetLayer);
+    }
+
+    // Fungsi Routing Otomatis OSRM + Sambungan Masuk ke Titik Tujuan (Off-road)
+    async function addRoutedPath(waypoints, styleOpts, popupHTML, targetLayer, connectEnd = true) {
+      const coordStr = waypoints.map(pt => `${pt[1]},${pt[0]}`).join(';');
+      const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`;
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.code === 'Ok' && data.routes && data.routes.length > 0) {
+          const geom = data.routes[0].geometry;
+          L.geoJSON(geom, { style: styleOpts })
+            .bindPopup(popupHTML)
+            .addTo(targetLayer);
+
+          if (connectEnd && geom.coordinates && geom.coordinates.length > 0) {
+            const lastRoadPt = geom.coordinates[geom.coordinates.length - 1];
+            const targetPt = waypoints[waypoints.length - 1];
+            L.polyline([[lastRoadPt[1], lastRoadPt[0]], targetPt], {
+              color: styleOpts.color,
+              weight: styleOpts.weight,
+              opacity: 0.95,
+              dashArray: '4, 6'
+            }).bindPopup(popupHTML).addTo(targetLayer);
+          }
+          return;
+        }
+      } catch (err) {
+        console.warn('OSRM routing fallback:', err);
+      }
+      L.polyline(waypoints, styleOpts).bindPopup(popupHTML).addTo(targetLayer);
+    }
+
+    // 5. Layer Groups
+    const layerSimpul = L.layerGroup().addTo(map);
+    const layerWarga = L.layerGroup().addTo(map);
+    const layerHutan = L.layerGroup().addTo(map);
+    const layerRuteKopi = L.layerGroup().addTo(map);
+    const layerRuteTrek = L.layerGroup().addTo(map);
+    const layerRuteNgagoes = L.layerGroup().addTo(map);
+
+    // --- A. SIMPUL KELEMBAGAAN (0 & 10) ---
+    const kantorDesaCoords = [-7.131406170802582, 107.41961141534327];
+    addCustomMarker(kantorDesaCoords, 'kantor', `
+      <h3>Kantor Desa Alamendah / TIC Dawala</h3>
+      <span class="tag">Simpul Kelembagaan (APL)</span>
+      <p><b>Aktor:</b> Pemerintah Desa &amp; BUMDes Alenda (Pokdarwis)</p>
+      <p><b>Peran:</b> Pusat registrasi wisatawan, penasihat/pembina, dan pengatur skema bagi hasil transparan 80% masyarakat : 20% pengelola.</p>
+      <p class="coord-text">Koordinat: -7.131406, 107.419611</p>
+    `, layerSimpul);
+
+    const bikeParkCoords = [-7.1311242331015485, 107.41971577116418];
+    addCustomMarker(bikeParkCoords, 'bike', `
+      <h3>Patuha Bike Park / Area Desa Wisata</h3>
+      <span class="tag">Simpul Aktivitas Wisata (APL)</span>
+      <p><b>Aktor:</b> Pengelola Desa Wisata Alamendah (Dawala)</p>
+      <p><b>Peran:</b> Titik aktivitas wisata olahraga sepeda dan titik temu kegiatan komunitas desa wisata.</p>
+      <p class="coord-text">Koordinat: -7.131124, 107.419716</p>
+    `, layerSimpul);
+
+    // --- B. KLASTER AKTIVITAS WARGA (APL + No. 9 Cilastari) ---
+    const cilastariCoords = [-7.121646524815183, 107.42915688465673];
+    const titikWarga = [
+      {
+        nama: "Cilastari (Cigadog Lestari)",
+        coords: cilastariCoords,
+        icon: 'hutan',
+        aktor: "Masyarakat Lokal & Pengelola Desa",
+        ket: "Daya tarik wisata berbasis alam dan edukasi di bagian utara Desa Alamendah."
+      },
+      {
+        nama: "Klaster Homestay & UMKM Warga",
+        coords: [-7.126000, 107.425000],
+        icon: 'homestay',
+        aktor: "Pemilik Homestay (65 Unit) & UMKM (42 Unit)",
+        ket: "Pemanfaatan rumah & pekarangan warga tanpa syarat modal besar. Wisata menjadi penghasilan tambahan tanpa menggusur ruang hidup."
+      },
+      {
+        nama: "Klaster Agrowisata Stroberi & Sayur",
+        coords: [-7.129000, 107.422500],
+        icon: 'agro',
+        aktor: "Petani Lokal (30 Kelompok Agrowisata)",
+        ket: "Lahan pertanian tetap pada fungsi utamanya; petani mendapat tambahan Rp10.000/wisatawan dari edu-wisata petik stroberi & narasumber."
+      }
+    ];
+
+    titikWarga.forEach(item => {
+      addCustomMarker(item.coords, item.icon, `
+        <h3>${item.nama}</h3>
+        <span class="tag">Pemanfaatan Aktual Warga (APL)</span>
+        <p><b>Aktor:</b> ${item.aktor}</p>
+        <p><b>Analisis:</b> ${item.ket}</p>
+        <p class="coord-text">Koordinat: ${item.coords[0].toFixed(6)}, ${item.coords[1].toFixed(6)}</p>
+      `, layerWarga);
+    });
+
+    // --- C. DESTINASI & AKTIVITAS KAWASAN HUTAN (No. 1 - 8) ---
+    const kebunKopiCoords = [-7.136500, 107.408000];
+    const curugAwiCoords = [-7.139741669726163, 107.40048264417906];
+
+    addCustomMarker(kebunKopiCoords, 'kopi', `
+      <h3>Kebun Kopi Petani (Kopi Trip)</h3>
+      <span class="tag">Akses Lintas Batas (Kawasan Hutan)</span>
+      <p><b>Aktor:</b> Petani Kopi, LMDH &amp; BUMDes Alenda</p>
+      <p><b>Teori Akses:</b> Meski status lahan adalah hutan negara, petani memperoleh akses manfaat ekonomi lewat kolaborasi kelembagaan.</p>
+      <p class="coord-text">Koordinat: -7.136500, 107.408000 (Indikatif)</p>
+    `, layerHutan);
+
+    const destinasiHutan = [
+      { nama: "Kawah Putih", coords: [-7.166090179826013, 107.40241859973123], icon: 'hutan', aktor: "Perhutani / Negara", ket: "Destinasi wisata alam skala besar di ujung selatan lingkup Desa Alamendah." },
+      { nama: "Ranca Upas Ciwidey", coords: [-7.138318469196232, 107.39174159999999], icon: 'hutan', aktor: "Perhutani / Negara", ket: "Kawasan wisata konservasi & bumi perkemahan di area hutan." },
+      { nama: "Arboretum Park / Curug Awi Langit", coords: curugAwiCoords, icon: 'hutan', aktor: "KUPS (Perhutanan Sosial) & Perhutani", ket: "Tujuan utama paket Trekking hasil kolaborasi Desa Wisata dengan KUPS." },
+      { nama: "PINUSLAND Camping Ground (Patuha Pinus Land)", coords: [-7.151079392449271, 107.43035741534325], icon: 'hutan', aktor: "Perhutani / Mitra Wisata", ket: "Area wisata hutan pinus di perbatasan kawasan hutan." },
+      { nama: "Punceling Pass / Punceling Park", coords: [-7.138665341002575, 107.4125], icon: 'hutan', aktor: "Pengelola Kawasan Hutan / KUPS", ket: "Daya tarik wisata alam perbukitan dan pemandian air panas." },
+      { nama: "Curug Bentang Padjadjaran", coords: [-7.147933972778586, 107.41794518650745], icon: 'hutan', aktor: "Pengelola Lokal / Kawasan Hutan", ket: "Daya tarik air terjun alami di Desa Alamendah." },
+      { nama: "Ciwidey Valley Resort", coords: [-7.134754847582756, 107.41586386931348], icon: 'resort', aktor: "Swasta / Komersial", ket: "Akomodasi resort di koridor jalur wisata utama." },
+      { nama: "eMTe Highland Resort", coords: [-7.140099587334228, 107.39760541534328], icon: 'resort', aktor: "Swasta / Komersial", ket: "Resort komersial di koridor Jl. Raya Ciwidey-Rancabali." }
+    ];
+
+    destinasiHutan.forEach(item => {
+      addCustomMarker(item.coords, item.icon, `
+        <h3>${item.nama}</h3>
+        <span class="tag">Kawasan Hutan / Koridor Wisata</span>
+        <p><b>Aktor:</b> ${item.aktor}</p>
+        <p><b>Keterangan:</b> ${item.ket}</p>
+        <p class="coord-text">Koordinat: ${item.coords[0].toFixed(6)}, ${item.coords[1].toFixed(6)}</p>
+      `, layerHutan);
+    });
+
+    // --- D. RUTE WISATA (OSRM) ---
+    addRoutedPath(
+      [kantorDesaCoords, kebunKopiCoords],
+      { color: '#FF7F00', weight: 6, opacity: 0.9 },
+      `<h3>Rute Kopi Trip</h3><span class="tag">Lintas Batas APL &rarr; Hutan Negara</span><p>Mengikuti jaringan jalan dari simpul desa (BUMDes Alenda) lalu masuk menuju area kebun kopi petani &amp; LMDH di kawasan hutan.</p>`,
+      layerRuteKopi,
+      true
+    );
+
+    addRoutedPath(
+      [kantorDesaCoords, curugAwiCoords],
+      { color: '#00FF7F', weight: 3, opacity: 0.95, dashArray: '6, 6' },
+      `<h3>Rute Trekking Curug (KUPS)</h3><span class="tag">Lintas Batas APL &rarr; Hutan Negara</span><p>Jalur kolaborasi Pokdarwis dengan KUPS (Kelompok Usaha Perhutanan Sosial) menuju Curug Awi Langit / Arboretum Park.</p>`,
+      layerRuteTrek,
+      true
+    );
+
+    addRoutedPath(
+      [kantorDesaCoords, [-7.129000, 107.422500], [-7.126000, 107.425000], cilastariCoords],
+      { color: '#38BDF8', weight: 3.8, opacity: 0.95, dashArray: '4, 6' },
+      `<h3>Rute Ngagoes Ulin ka Lembur</h3><span class="tag">Internal Desa (APL)</span><p>Rute wisata sepeda menyusuri jalan desa, permukiman, homestay, dan ladang agrowisata warga tanpa mengubah fungsi lahan.</p>`,
+      layerRuteNgagoes,
+      false
+    );
+
+    // 6. Layer Control
+    const overlayMaps = {
+      "Batas Administrasi Desa Alamendah": layerBatasDesa,
+      "Simpul Kelembagaan (Desa/BUMDes)": layerSimpul,
+      "Klaster Aktivitas Warga (APL)": layerWarga,
+      "Destinasi & Aktivitas Hutan": layerHutan,
+      "Rute Kopi Trip (LMDH)": layerRuteKopi,
+      "Rute Trekking Curug (KUPS)": layerRuteTrek,
+      "Rute Ngagoes (APL)": layerRuteNgagoes
+    };
+    L.control.layers(null, overlayMaps, { collapsed: false, position: 'topright' }).addTo(map);
+
+    // 7. Arah Angin (North Arrow)
+    const north = L.control({ position: 'topright' });
+    north.onAdd = function () {
+      const div = L.DomUtil.create('div', 'north-arrow');
+      div.innerHTML = `
+        <span class="u-label">U</span>
+        <svg width="24" height="32" viewBox="0 0 24 32">
+          <polygon points="12,0 22,28 12,22" fill="#1a1a1a"/>
+          <polygon points="12,0 2,28 12,22" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.5"/>
+        </svg>
+      `;
+      return div;
+    };
+    north.addTo(map);
+
+    // 8. Skala Grafis & Peta Inset (Satelit)
+    L.control.scale({ position: 'bottomleft', imperial: false, maxWidth: 160 }).addTo(map);
+
+    const insetLayer = L.tileLayer(satelitUrl, { minZoom: 0, maxZoom: 13 });
+    new L.Control.MiniMap(insetLayer, {
+      position: 'bottomleft',
+      width: 155,
+      height: 125,
+      zoomLevelOffset: -5,
+      toggleDisplay: true,
+      aimingRectOptions: { color: '#FFD700', weight: 2, fillOpacity: 0.2 }
+    }).addTo(map);
+
+    // 9. Legenda dengan Custom SVG
+    function legBadge(type) {
+      const cfg = svgIcons[type];
+      return `<span class="legend-badge" style="background:${cfg.color};">${cfg.svg.replace(/width="\d+" height="\d+"/, 'width="11" height="11"')}</span>`;
+    }
+
+    const legend = L.control({ position: 'bottomright' });
+    legend.onAdd = function () {
+      const div = L.DomUtil.create('div', 'legend');
+      div.innerHTML = `
+        <h4>Legenda Peta Aktual</h4>
+        <div class="legend-item"><span class="line-sym" style="border-top:2.5px dashed #FFD700;"></span> Batas Desa Alamendah</div>
+        <div class="legend-item">${legBadge('kantor')} Kantor Desa / TIC (Simpul)</div>
+        <div class="legend-item">${legBadge('bike')} Patuha Bike Park / Desa Wisata</div>
+        <div class="legend-item">${legBadge('homestay')} Klaster Homestay &amp; UMKM</div>
+        <div class="legend-item">${legBadge('agro')} Agrowisata &amp; Peternakan</div>
+        <div class="legend-item">${legBadge('kopi')} Kebun Kopi Petani (LMDH)</div>
+        <div class="legend-item">${legBadge('hutan')} Destinasi Kawasan Hutan</div>
+        <div class="legend-item">${legBadge('resort')} Resort Komersial</div>
+        <div class="legend-item"><span class="line-sym" style="border-top:4px solid #FF7F00;"></span> Rute Kopi Trip (LMDH)</div>
+        <div class="legend-item"><span class="line-sym" style="border-top:3px dashed #00FF7F;"></span> Rute Trekking KUPS</div>
+        <div class="legend-item"><span class="line-sym" style="border-top:3px dotted #38BDF8;"></span> Rute Ngagoes (APL)</div>
+        <div class="legend-note">
+          <b>Sumber:</b> Batas Adm. RBI (Alamendah_AR), Citra Satelit Esri, Routing OSRM, Verifikasi Google Maps, Profil Desa &amp; Wawancara Pokdarwis (2026).
+        </div>
+      `;
+      return div;
+    };
+    legend.addTo(map);
+  </script>
+</body>
+</html>
